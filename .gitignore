@@ -1,0 +1,16 @@
+# Editor and tool folders
+.qodo/
+.idea/
+.vscode/
+.claude/
+.DS_Store
+
+# Exports can hold a private database design: keep them out of the repository
+*.sql
+*.sqlite
+*.sqlite3
+*.db
+*.json
+*.zip
+*.pdf
+.env

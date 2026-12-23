@@ -1,0 +1,121 @@
+Table customers {
+  id "bigint unsigned" [pk, increment]
+  name varchar(255) [not null]
+  email varchar(255) [not null, unique]
+  phone varchar(30)
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table addresses {
+  id "bigint unsigned" [pk, increment]
+  customer_id "bigint unsigned" [not null]
+  city varchar(100) [not null]
+  street varchar(255) [not null]
+}
+
+Table categories {
+  id "bigint unsigned" [pk, increment]
+  parent_id "bigint unsigned"
+  name varchar(255) [not null]
+}
+
+Table brands {
+  id "bigint unsigned" [pk, increment]
+  name varchar(255) [not null]
+}
+
+Table products {
+  id "bigint unsigned" [pk, increment]
+  category_id "bigint unsigned" [not null]
+  brand_id "bigint unsigned"
+  name varchar(255) [not null]
+  price decimal(10,2) [not null]
+  is_active boolean [not null, default: true]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table product_images {
+  id "bigint unsigned" [pk, increment]
+  product_id "bigint unsigned" [not null]
+  path varchar(255) [not null]
+}
+
+Table orders {
+  id "bigint unsigned" [pk, increment]
+  customer_id "bigint unsigned" [not null]
+  address_id "bigint unsigned" [not null]
+  status "enum('pending','paid','shipped')" [not null, default: 'pending']
+  total decimal(10,2) [not null, default: 0]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table order_items {
+  id "bigint unsigned" [pk, increment]
+  order_id "bigint unsigned" [not null]
+  product_id "bigint unsigned" [not null]
+  quantity int [not null, default: 1]
+  price decimal(10,2) [not null]
+}
+
+Table payments {
+  id "bigint unsigned" [pk, increment]
+  order_id "bigint unsigned" [not null]
+  method varchar(50) [not null]
+  amount decimal(10,2) [not null]
+  paid_at timestamp
+}
+
+Table posts {
+  id "bigint unsigned" [pk, increment]
+  title varchar(255) [not null]
+  body longtext [not null]
+  published_at timestamp
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table comments {
+  id "bigint unsigned" [pk, increment]
+  post_id "bigint unsigned" [not null]
+  customer_id "bigint unsigned" [not null]
+  body text [not null]
+}
+
+Ref: addresses.customer_id > customers.id [delete: cascade]
+Ref: categories.parent_id > categories.id [delete: set null]
+Ref: products.category_id > categories.id
+Ref: products.brand_id > brands.id [delete: set null]
+Ref: product_images.product_id > products.id [delete: cascade]
+Ref: orders.customer_id > customers.id
+Ref: orders.address_id > addresses.id
+Ref: order_items.order_id > orders.id [delete: cascade]
+Ref: order_items.product_id > products.id [delete: cascade]
+Ref: payments.order_id > orders.id [delete: cascade]
+Ref: comments.post_id > posts.id [delete: cascade]
+Ref: comments.customer_id > customers.id [delete: cascade]
+
+TableGroup catalog [color: #c2702f] {
+  categories
+  brands
+  products
+  product_images
+}
+
+TableGroup sales [color: #2f80c2] {
+  orders
+  order_items
+  payments
+}
+
+TableGroup customers [color: #3f9a5a] {
+  customers
+  addresses
+}
+
+TableGroup blog [color: #a04fb0] {
+  posts
+  comments
+}

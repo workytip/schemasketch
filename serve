@@ -1,0 +1,5 @@
+#!/bin/sh
+# The port is fixed: saved diagrams belong to the address, so another port starts empty.
+cd "$(dirname "$0")" || exit 1
+echo "SchemaSketch: http://127.0.0.1:8377   (Ctrl+C to stop)"
+exec php -S 127.0.0.1:8377 server.php

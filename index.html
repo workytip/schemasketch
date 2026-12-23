@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SchemaSketch – database designer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230f766e'/%3E%3Cpath d='M4 5h8M4 8h8M4 11h5' stroke='white' stroke-width='1.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="bar">
+  <div class="group">
+    <select id="project" aria-label="Current diagram"></select>
+    <button data-act="new-project" title="New empty diagram">New</button>
+    <button data-act="rename-project">Rename</button>
+    <button data-act="delete-project">Delete</button>
+  </div>
+  <div class="group">
+    <button data-act="undo" title="Ctrl+Z">Undo</button>
+    <button data-act="redo" title="Ctrl+Shift+Z">Redo</button>
+  </div>
+  <div class="group">
+    <button data-act="layout" title="Arrange tables by their relations">Auto layout</button>
+    <button data-act="group" title="Collect related tables into groups">Auto group</button>
+    <button data-act="suggest" title="Link columns like user_id to users.id when no foreign key exists">Suggest relations</button>
+  </div>
+  <div class="group end">
+    <button data-act="lang" class="icon" id="lang-button">عربي</button>
+    <button data-act="theme" class="icon">
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500Z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.200"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12h2.500M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/></svg>
+    </button>
+    <button data-act="connect">Connect database</button>
+    <button data-act="import">Import</button>
+    <button data-act="export" class="primary">Export</button>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="tables" aria-selected="true">Tables <span id="count"></span></button>
+      <button role="tab" data-tab="code" aria-selected="false">Code (DBML)</button>
+    </div>
+    <section id="tab-tables">
+      <div class="tools">
+        <input id="filter" type="search" placeholder="Search tables or columns" aria-label="Search">
+        <button data-act="add-table" class="primary">+ Table</button>
+      </div>
+      <div id="ref-panel" hidden></div>
+      <div id="list"></div>
+    </section>
+    <section id="tab-code" hidden>
+      <textarea id="code" dir="ltr" spellcheck="false" aria-label="DBML code"></textarea>
+      <button id="code-status" dir="auto"></button>
+    </section>
+  </aside>
+
+  <div id="stage" dir="ltr">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg" tabindex="0" aria-label="Diagram">
+      <defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1"/></pattern></defs>
+      <rect id="bg" width="100%" height="100%" fill="url(#grid)"/>
+      <g id="world"><g id="groups"></g><g id="edges"></g><g id="nodes"></g><path id="draft"/></g>
+    </svg>
+    <div id="empty" data-dir hidden>
+      <p>This diagram is empty</p>
+      <div><button data-act="add-table" class="primary">+ Table</button> <button data-act="import">Import from Laravel or SQL</button></div>
+    </div>
+    <div class="zoom">
+      <button data-act="zoom-out" aria-label="Zoom out">−</button>
+      <button data-act="zoom-reset" id="zoom-level" title="100%">100%</button>
+      <button data-act="zoom-in" aria-label="Zoom in">+</button>
+      <button data-act="fit" data-dir>Fit all</button>
+    </div>
+    <div id="toast" data-dir role="status"></div>
+  </div>
+</main>
+
+<dialog id="import-dialog">
+  <form method="dialog">
+    <h2>Import</h2>
+    <p>Choose all your Laravel database/migrations files at once, or a SQL, DBML or JSON file, or paste the code. Files are read on your machine and sent nowhere.</p>
+    <div class="row">
+      <label class="file">Choose files<input id="files" type="file" multiple accept=".php,.sql,.dbml,.json,.txt"></label>
+      <span id="files-label"></span>
+    </div>
+    <textarea id="import-text" dir="ltr" spellcheck="false" placeholder="CREATE TABLE ...   |   Schema::create(...)   |   Table users { ... }" aria-label="Code"></textarea>
+    <div class="row">
+      <label><input type="radio" name="mode" value="new" checked> Into a new diagram</label>
+      <label><input type="radio" name="mode" value="merge"> Add to the current diagram (tables with the same name are updated)</label>
+    </div>
+    <pre id="import-error" dir="auto" hidden></pre>
+    <menu><button value="cancel" formnovalidate>Cancel</button><button id="import-go" type="button" class="primary">Import</button></menu>
+  </form>
+</dialog>
+
+<dialog id="db-dialog">
+  <form method="dialog" id="db-form">
+    <h2>Connect database</h2>
+    <p>Reads only the table structure: never your rows, and it changes nothing. The password is not saved.</p>
+    <div class="fields" id="db-server">
+      <label>Type<select name="driver"><option value="mysql">MySQL / MariaDB</option><option value="pgsql">PostgreSQL</option><option value="sqlite">SQLite</option></select></label>
+      <label data-for="mysql pgsql">Host<input name="host" dir="ltr" placeholder="127.0.0.1"></label>
+      <label data-for="mysql pgsql">Port<input name="port" dir="ltr" inputmode="numeric" pattern="[0-9]*"></label>
+      <label data-for="mysql pgsql">Username<input name="username" dir="ltr" autocomplete="off"></label>
+      <label data-for="mysql pgsql">Password<input name="password" type="password" dir="ltr" autocomplete="off"></label>
+      <label data-for="sqlite">Full file path<input name="file" dir="ltr" placeholder="/path/database.sqlite"></label>
+    </div>
+    <div id="db-pick" hidden>
+      <h3>Which database do you want to import?</h3>
+      <div class="members" id="db-list"></div>
+      <label data-for="pgsql">Schema <input name="schema" dir="ltr" placeholder="public"></label>
+    </div>
+    <div class="row" id="db-target">
+      <label><input type="radio" name="target" value="new" checked> Into a new diagram</label>
+      <label><input type="radio" name="target" value="merge"> Update the current diagram (tables keep their places)</label>
+    </div>
+    <pre id="db-error" dir="auto" hidden></pre>
+    <menu><button type="button" id="db-back" hidden>Back</button><button type="button" id="db-cancel">Cancel</button><button id="db-go" class="primary"></button></menu>
+  </form>
+</dialog>
+
+<dialog id="export-dialog">
+  <form method="dialog">
+    <h2>Export</h2>
+    <div class="row formats" id="formats"></div>
+    <textarea id="export-text" dir="ltr" readonly aria-label="Output"></textarea>
+    <p id="export-note"></p>
+    <menu><button value="cancel">Close</button><button id="copy" type="button">Copy</button><button id="download" type="button" class="primary">Download</button></menu>
+  </form>
+</dialog>
+
+<dialog id="ask-dialog">
+  <form method="dialog">
+    <h2 id="ask-title"></h2>
+    <input id="ask-input" dir="auto" aria-labelledby="ask-title">
+    <menu><button value="cancel" formnovalidate>Cancel</button><button id="ask-ok" value="ok" class="primary">OK</button></menu>
+  </form>
+</dialog>
+
+<datalist id="types">
+  <option>bigint unsigned<option>bigint<option>int<option>tinyint<option>boolean<option>varchar(255)<option>text<option>longtext<option>decimal(10,2)<option>double<option>date<option>datetime<option>timestamp<option>time<option>json<option>uuid<option>enum('a','b')<option>blob
+</datalist>
+
+<script src="js/i18n.js"></script>
+<script src="js/schema.js"></script>
+<script src="js/dbml.js"></script>
+<script src="js/sql.js"></script>
+<script src="js/laravel.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/zip.js"></script>
+<script src="js/groups.js"></script>
+<script src="js/render.js"></script>
+<script src="js/html.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
